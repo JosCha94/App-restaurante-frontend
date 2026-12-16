@@ -52,7 +52,7 @@ export interface DatosCliente {
 
 export type DatosEntrega = DatosCliente &
   (
-    | { modalidad: 'local'; localId: string; numeroMesa: string }
+    | { modalidad: 'local'; localId: string }
     | {
         modalidad: 'delivery'
         direccion: string
@@ -81,7 +81,6 @@ export interface BorradorPedido {
   numeroDocumento: string
   modalidad: ModalidadPedido
   localId: string
-  numeroMesa: string
   direccion: string
   referencia: string
   telefono: string

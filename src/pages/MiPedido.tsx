@@ -29,10 +29,9 @@ function validarCliente(
   return null
 }
 
-/** Valida sede y número de mesa cuando la modalidad es «Estoy en local». */
-function validarModalidadLocal(localId: string, numeroMesa: string): string | null {
+/** Valida que se haya elegido sede cuando la modalidad es «Estoy en local». */
+function validarModalidadLocal(localId: string): string | null {
   if (!localId) return 'Selecciona una sede.'
-  if (!numeroMesa.trim()) return 'Indica el número de mesa.'
   return null
 }
 
@@ -122,10 +121,7 @@ export function MiPedido() {
     let entrega: DatosEntrega
 
     if (pedido.modalidad === 'local') {
-      const errorLocal = validarModalidadLocal(
-        pedido.localId,
-        pedido.numeroMesa,
-      )
+      const errorLocal = validarModalidadLocal(pedido.localId)
       if (errorLocal) {
         setError(errorLocal)
         return
@@ -134,7 +130,6 @@ export function MiPedido() {
         ...datosBase,
         modalidad: 'local',
         localId: pedido.localId,
-        numeroMesa: pedido.numeroMesa.trim(),
       }
     } else {
       const errorDelivery = validarModalidadDelivery(
@@ -212,10 +207,6 @@ export function MiPedido() {
                   <dd className="text-cacao-suave">
                     {local?.nombre ?? entrega.localId}
                   </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-cacao">Mesa</dt>
-                  <dd className="text-cacao-suave">{entrega.numeroMesa}</dd>
                 </div>
               </>
             ) : (
@@ -474,18 +465,6 @@ export function MiPedido() {
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="flex flex-col gap-8">
-                  <span className="text-[length:var(--text-pequeno)] font-medium">
-                    Número de mesa
-                  </span>
-                  <input
-                    type="text"
-                    value={pedido.numeroMesa}
-                    onChange={(e) => pedido.setNumeroMesa(e.target.value)}
-                    className="rounded-[12px] border border-arena-oscura bg-arena/40 px-14 py-12"
-                    required
-                  />
                 </label>
               </>
             ) : (

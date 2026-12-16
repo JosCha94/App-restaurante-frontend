@@ -73,7 +73,7 @@ export function PlatoCard({ plato }: PlatoCardProps) {
           type="button"
           onClick={manejarAgregar}
           className={[
-            'mt-auto w-full rounded-full px-16 py-12 text-[length:var(--text-cuerpo)] font-semibold transition-colors',
+            'mt-auto z-2 w-full rounded-full px-16 py-12 text-[length:var(--text-cuerpo)] font-semibold transition-colors',
             confirmacion
               ? 'bg-hoja text-white'
               : 'bg-oro text-cacao hover:bg-oro-claro',
@@ -85,7 +85,7 @@ export function PlatoCard({ plato }: PlatoCardProps) {
 
       <div
         className={[
-          'absolute inset-0 flex flex-col justify-end bg-cacao/90 p-16 text-arena transition-opacity duration-200 md:p-24',
+          'absolute md:z-1 inset-0 flex flex-col justify-end bg-cacao/90 p-16 pb-75 text-arena transition-opacity duration-200 md:p-24 md:pb-85',
           detalleVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
         ].join(' ')}
         aria-hidden={!detalleVisible}

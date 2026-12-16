@@ -24,7 +24,6 @@ const borradorInicial: BorradorPedido = {
   numeroDocumento: '',
   modalidad: 'local',
   localId: '',
-  numeroMesa: '',
   direccion: '',
   referencia: '',
   telefono: '',
@@ -60,8 +59,6 @@ interface PedidoContextValue {
   setModalidad: (valor: ModalidadPedido) => void
   localId: string
   setLocalId: (valor: string) => void
-  numeroMesa: string
-  setNumeroMesa: (valor: string) => void
   direccion: string
   setDireccion: (valor: string) => void
   referencia: string
@@ -170,8 +167,6 @@ export function PedidoProvider({ children }: { children: ReactNode }) {
       setModalidad: (v) => actualizar({ modalidad: v }),
       localId: borrador.localId,
       setLocalId: (v) => actualizar({ localId: v }),
-      numeroMesa: borrador.numeroMesa,
-      setNumeroMesa: (v) => actualizar({ numeroMesa: v }),
       direccion: borrador.direccion,
       setDireccion: (v) => actualizar({ direccion: v }),
       referencia: borrador.referencia,

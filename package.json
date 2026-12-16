@@ -1,0 +1,30 @@
+{
+  "name": "app-restaurante",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "comentariosScripts": {
+    "dev": "Levanta el servidor de desarrollo Vite (recarga automática al editar).",
+    "build": "Ejecuta el compilador TypeScript y genera los archivos estáticos en dist/.",
+    "preview": "Sirve la carpeta dist/ para probar el build de producción en local."
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  }
+}

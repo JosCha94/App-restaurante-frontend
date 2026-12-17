@@ -23,6 +23,21 @@ export function mapearPlatoDesdeApi(plato: PlatoApi): Plato {
 }
 
 /**
+ * Convierte galeriaFotos del backend (array JSON o string suelto del seed) en string[].
+ */
+export function normalizarGaleriaImagenes(
+  galeria: LocalApi['galeriaFotos'] | unknown,
+): string[] {
+  if (Array.isArray(galeria)) {
+    return galeria.filter((url): url is string => typeof url === 'string')
+  }
+  if (typeof galeria === 'string' && galeria.trim()) {
+    return [galeria.trim()]
+  }
+  return []
+}
+
+/**
  * Transforma un local de la API al tipo Local de la interfaz pública.
  */
 export function mapearLocalDesdeApi(local: LocalApi): Local {
@@ -33,7 +48,7 @@ export function mapearLocalDesdeApi(local: LocalApi): Local {
     horario: local.horario,
     telefono: local.telefono,
     enlaceMapa: local.enlaceMapa,
-    imagenes: local.galeriaFotos ?? [],
+    imagenes: normalizarGaleriaImagenes(local.galeriaFotos),
     salon: local.tieneSalon,
     delivery: local.tieneDelivery,
   }

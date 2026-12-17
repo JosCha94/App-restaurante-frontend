@@ -126,7 +126,8 @@ export interface LocalApi {
   telefono: string
   tieneSalon: boolean
   tieneDelivery: boolean
-  galeriaFotos: string[]
+  /** Array de URLs o, en datos legacy del seed, un único string. */
+  galeriaFotos: string[] | string
   activo: boolean
 }
 
@@ -139,7 +140,8 @@ export interface LocalFormularioPayload {
   telefono: string
   tieneSalon?: boolean
   tieneDelivery?: boolean
-  galeriaFotos: string[]
+  /** Array de URLs o, en datos legacy del seed, un único string. */
+  galeriaFotos: string[] | string
   activo?: boolean
 }
 

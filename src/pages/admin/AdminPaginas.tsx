@@ -18,6 +18,7 @@ import {
   apiListarPlatos,
   apiObtenerContenido,
 } from '../../services/api'
+import { normalizarGaleriaImagenes } from '../../services/mapeadores'
 import { FormularioBannerPrincipal } from '../../components/admin/FormularioBannerPrincipal'
 import { normalizarContenidoNosotros } from '../../utils/contenidoBanner'
 import { formatoSoles } from '../../utils/pedidosAdmin'
@@ -650,7 +651,9 @@ export function AdminPaginas() {
                   </span>
                   <input
                     className="mt-6 w-full rounded-[8px] border px-10 py-8"
-                    value={formLocal.galeriaFotos.join(', ')}
+                    value={normalizarGaleriaImagenes(formLocal.galeriaFotos).join(
+                      ', ',
+                    )}
                     onChange={(e) =>
                       setFormLocal({
                         ...formLocal,
@@ -691,7 +694,9 @@ export function AdminPaginas() {
                             telefono: local.telefono,
                             tieneSalon: local.tieneSalon,
                             tieneDelivery: local.tieneDelivery,
-                            galeriaFotos: local.galeriaFotos,
+                            galeriaFotos: normalizarGaleriaImagenes(
+                              local.galeriaFotos,
+                            ),
                             activo: local.activo,
                           })
                         }}

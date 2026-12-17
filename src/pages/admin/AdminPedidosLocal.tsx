@@ -1,8 +1,9 @@
 /**
- * Gestión de pedidos en salón para ADMIN y CAMARERO.
+ * Gestión de pedidos en salón para ADMIN, CAMARERO y COCINA.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuthAdmin } from '../../context/AuthAdminContext'
+import { usePedidosTiempoReal } from '../../hooks/usePedidosTiempoReal'
 import {
   apiActualizarEstadoRonda,
   apiAgregarRonda,
@@ -15,15 +16,24 @@ import {
 } from '../../services/api'
 import {
   ErrorApi,
+  type EstadoRonda,
   type HistorialEstadoApi,
   type LocalApi,
   type PedidoAdminApi,
   type PlatoApi,
 } from '../../types/admin'
 import {
+  localIdParaConsultaPedidos,
+  rolRestringidoPorSede,
+} from '../../utils/sedeAdmin'
+import { generarBoletaPdf } from '../../utils/boletaPedido'
+import {
+  botonAvanzarRonda,
   etiquetaEstadoRonda,
+  filtrarPedidosCocina,
   formatoSoles,
-  siguienteEstadoRonda,
+  textoBotonAvanzarRonda,
+  type FiltroCocinaLocal,
 } from '../../utils/pedidosAdmin'
 
 type FiltroAsignacion = 'sin_asignar' | 'mis_pedidos' | 'todos'
@@ -57,6 +67,8 @@ export function AdminPedidosLocal() {
   const [localId, setLocalId] = useState('')
   const [filtroAsignacion, setFiltroAsignacion] =
     useState<FiltroAsignacion>('sin_asignar')
+  const [filtroCocina, setFiltroCocina] =
+    useState<FiltroCocinaLocal>('nuevo_pedido')
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
@@ -70,20 +82,28 @@ export function AdminPedidosLocal() {
   const [historialAbierto, setHistorialAbierto] = useState<number | null>(null)
   const [historial, setHistorial] = useState<HistorialEstadoApi[]>([])
 
-  /** Solo camareros y delivery pueden auto-asignarse (no ADMIN). */
+  /** Solo camareros pueden auto-asignarse (no ADMIN ni cocina). */
+  const esAdmin = tieneRol('ADMIN')
   const puedeAsignarse = tieneRol('CAMARERO')
+  const esCocina = tieneRol('COCINA')
+  const puedeGestionarSalon = tieneRol('ADMIN', 'CAMARERO')
+  const sedeRestringida =
+    usuario != null && rolRestringidoPorSede(usuario.rolCodigo)
+  const sinSedeAsignada = sedeRestringida && usuario?.localId == null
 
   /**
    * Recarga el listado desde GET /pedidos?modalidad=local.
    */
-  const recargarPedidos = useCallback(async () => {
-    setCargando(true)
+  const recargarPedidos = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setCargando(true)
+    }
     setError(null)
     try {
       const lista = await apiListarPedidosAdmin({
         modalidad: 'local',
         q: busqueda || undefined,
-        localId: localId ? Number(localId) : undefined,
+        localId: localIdParaConsultaPedidos(usuario, localId),
       })
       setPedidos(lista)
     } catch (err) {
@@ -93,9 +113,17 @@ export function AdminPedidosLocal() {
           : 'Error al cargar pedidos en local.',
       )
     } finally {
-      setCargando(false)
+      if (!silencioso) {
+        setCargando(false)
+      }
     }
-  }, [busqueda, localId])
+  }, [busqueda, localId, usuario])
+
+  const recargarEnVivo = useCallback(() => {
+    void recargarPedidos(true)
+  }, [recargarPedidos])
+
+  usePedidosTiempoReal(recargarEnVivo)
 
   useEffect(() => {
     void recargarPedidos()
@@ -126,10 +154,12 @@ export function AdminPedidosLocal() {
     }
   }, [])
 
-  const pedidosVisibles = useMemo(
-    () => filtrarPorAsignacion(pedidos, filtroAsignacion, usuario?.id),
-    [pedidos, filtroAsignacion, usuario?.id],
-  )
+  const pedidosVisibles = useMemo(() => {
+    if (esCocina) {
+      return filtrarPedidosCocina(pedidos, filtroCocina)
+    }
+    return filtrarPorAsignacion(pedidos, filtroAsignacion, usuario?.id)
+  }, [pedidos, filtroAsignacion, filtroCocina, esCocina, usuario?.id])
 
   /**
    * Alterna la selección múltiple de un pedido para asignación.
@@ -168,17 +198,18 @@ export function AdminPedidosLocal() {
   }
 
   /**
-   * Avanza el estado de una ronda al siguiente permitido por cocina.
+   * Avanza el estado de una ronda al estado indicado (validado en UI y API).
    */
-  const avanzarRonda = async (rondaId: number, estadoActual: string) => {
-    const siguiente = siguienteEstadoRonda(
-      estadoActual as 'en_preparacion' | 'listo_para_servir' | 'servido',
-    )
-    if (!siguiente) {
-      return
-    }
+  const avanzarRonda = async (rondaId: number, nuevoEstado: EstadoRonda) => {
+    setError(null)
     try {
-      await apiActualizarEstadoRonda(rondaId, siguiente)
+      await apiActualizarEstadoRonda(rondaId, nuevoEstado)
+      if (esCocina && nuevoEstado === 'en_preparacion') {
+        setFiltroCocina('en_preparacion')
+      }
+      if (esCocina && nuevoEstado === 'listo_para_servir') {
+        setFiltroCocina('nuevo_pedido')
+      }
       await recargarPedidos()
     } catch (err) {
       setError(
@@ -209,11 +240,23 @@ export function AdminPedidosLocal() {
   }
 
   /**
-   * Cierra la cuenta del pedido cuando el servicio terminó.
+   * Cierra la cuenta del pedido cuando el servicio terminó (con confirmación).
    */
-  const manejarCerrarCuenta = async (pedidoId: number) => {
+  const manejarCerrarCuenta = async (pedido: PedidoAdminApi) => {
+    const mensaje = [
+      `¿Cerrar la cuenta del pedido ${pedido.codigoPedido}?`,
+      '',
+      `Cliente: ${pedido.clienteNombre}`,
+      `Total: ${formatoSoles(pedido.totalSoles)}`,
+      '',
+      'No podrá agregar más rondas a este pedido.',
+    ].join('\n')
+    if (!window.confirm(mensaje)) {
+      return
+    }
+    setError(null)
     try {
-      await apiCerrarPedido(pedidoId)
+      await apiCerrarPedido(pedido.id)
       await recargarPedidos()
     } catch (err) {
       setError(
@@ -267,18 +310,29 @@ export function AdminPedidosLocal() {
           onChange={(e) => setBusqueda(e.target.value)}
           className="min-w-[200px] flex-1 rounded-[12px] border border-arena-oscura px-14 py-12"
         />
-        <select
-          value={localId}
-          onChange={(e) => setLocalId(e.target.value)}
-          className="rounded-[12px] border border-arena-oscura px-14 py-12"
-        >
-          <option value="">Todas las sedes</option>
-          {locales.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.nombre}
-            </option>
-          ))}
-        </select>
+        {esAdmin ? (
+          <select
+            value={localId}
+            onChange={(e) => setLocalId(e.target.value)}
+            className="rounded-[12px] border border-arena-oscura px-14 py-12"
+          >
+            <option value="">Todas las sedes</option>
+            {locales.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.nombre}
+              </option>
+            ))}
+          </select>
+        ) : (
+          sedeRestringida && (
+            <p className="self-center rounded-[12px] border border-arena-oscura bg-arena/50 px-14 py-12 text-[length:var(--text-pequeno)] text-cacao-suave">
+              {sinSedeAsignada
+                ? 'Sin sede asignada en su cuenta'
+                : (locales.find((l) => l.id === usuario?.localId)?.nombre ??
+                  `Sede #${usuario?.localId}`)}
+            </p>
+          )
+        )}
         <button
           type="button"
           onClick={() => void recargarPedidos()}
@@ -289,27 +343,48 @@ export function AdminPedidosLocal() {
       </div>
 
       <div className="mb-20 flex flex-wrap gap-8">
-        {(
-          [
-            ['sin_asignar', 'Sin asignar'],
-            ['mis_pedidos', 'Mis pedidos asignados'],
-            ['todos', 'Todos'],
-          ] as const
-        ).map(([valor, etiqueta]) => (
-          <button
-            key={valor}
-            type="button"
-            onClick={() => setFiltroAsignacion(valor)}
-            className={[
-              'rounded-full px-18 py-10 text-[length:var(--text-pequeno)] font-semibold',
-              filtroAsignacion === valor
-                ? 'bg-terracota text-white'
-                : 'border border-arena-oscura bg-white',
-            ].join(' ')}
-          >
-            {etiqueta}
-          </button>
-        ))}
+        {esCocina
+          ? (
+              [
+                ['nuevo_pedido', 'Nuevo pedido'],
+                ['en_preparacion', 'En preparación'],
+              ] as const
+            ).map(([valor, etiqueta]) => (
+              <button
+                key={valor}
+                type="button"
+                onClick={() => setFiltroCocina(valor)}
+                className={[
+                  'rounded-full px-18 py-10 text-[length:var(--text-pequeno)] font-semibold',
+                  filtroCocina === valor
+                    ? 'bg-terracota text-white'
+                    : 'border border-arena-oscura bg-white',
+                ].join(' ')}
+              >
+                {etiqueta}
+              </button>
+            ))
+          : (
+              [
+                ['sin_asignar', 'Sin asignar'],
+                ['mis_pedidos', 'Mis pedidos asignados'],
+                ['todos', 'Todos'],
+              ] as const
+            ).map(([valor, etiqueta]) => (
+              <button
+                key={valor}
+                type="button"
+                onClick={() => setFiltroAsignacion(valor)}
+                className={[
+                  'rounded-full px-18 py-10 text-[length:var(--text-pequeno)] font-semibold',
+                  filtroAsignacion === valor
+                    ? 'bg-terracota text-white'
+                    : 'border border-arena-oscura bg-white',
+                ].join(' ')}
+              >
+                {etiqueta}
+              </button>
+            ))}
       </div>
 
       {puedeAsignarse && (
@@ -335,8 +410,8 @@ export function AdminPedidosLocal() {
       <ul className="flex flex-col gap-20">
         {pedidosVisibles.map((pedido) => {
           const asignadoAMi = pedido.camareroId === usuario?.id
-          const mostrarOperaciones =
-            asignadoAMi || tieneRol('ADMIN')
+          const mostrarOperacionesSalon =
+            (asignadoAMi || tieneRol('ADMIN')) && puedeGestionarSalon
           return (
             <li
               key={pedido.id}
@@ -387,22 +462,33 @@ export function AdminPedidosLocal() {
                       </li>
                     ))}
                   </ul>
-                  {mostrarOperaciones &&
-                    pedido.estadoCuenta === 'en_curso' &&
-                    siguienteEstadoRonda(ronda.estado) && (
+                  {(() => {
+                    const { visible, siguiente } = botonAvanzarRonda(
+                      ronda.estado,
+                      {
+                        cuentaEnCurso: pedido.estadoCuenta === 'en_curso',
+                        esAdmin,
+                        esCocina,
+                        camareroAsignadoAlPedido: asignadoAMi,
+                      },
+                    )
+                    if (!visible || !siguiente) {
+                      return null
+                    }
+                    return (
                       <button
                         type="button"
-                        onClick={() => void avanzarRonda(ronda.id, ronda.estado)}
+                        onClick={() => void avanzarRonda(ronda.id, siguiente)}
                         className="rounded-full bg-cacao px-16 py-8 text-[length:var(--text-pequeno)] text-arena"
                       >
-                        Marcar como{' '}
-                        {etiquetaEstadoRonda[siguienteEstadoRonda(ronda.estado)!]}
+                        {textoBotonAvanzarRonda(siguiente)}
                       </button>
-                    )}
+                    )
+                  })()}
                 </section>
               ))}
 
-              {mostrarOperaciones && pedido.estadoCuenta === 'en_curso' && (
+              {mostrarOperacionesSalon && pedido.estadoCuenta === 'en_curso' && (
                 <div className="mt-12 flex flex-wrap gap-8">
                   <button
                     type="button"
@@ -417,19 +503,36 @@ export function AdminPedidosLocal() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void manejarCerrarCuenta(pedido.id)}
+                    onClick={() => void manejarCerrarCuenta(pedido)}
                     className="rounded-full bg-oro px-16 py-8 font-semibold text-cacao"
                   >
                     Cerrar cuenta
                   </button>
+                  {esAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void verHistorial(pedido.id)}
+                      className="rounded-full border border-arena-oscura px-16 py-8"
+                    >
+                      {historialAbierto === pedido.id
+                        ? 'Ocultar historial'
+                        : 'Ver historial'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {mostrarOperacionesSalon && pedido.estadoCuenta === 'cerrado' && (
+                <div className="mt-12 flex flex-wrap items-center gap-12">
+                  <span className="rounded-full bg-hoja/20 px-14 py-8 text-[length:var(--text-pequeno)] font-semibold text-hoja">
+                    Cuenta cerrada
+                  </span>
                   <button
                     type="button"
-                    onClick={() => void verHistorial(pedido.id)}
-                    className="rounded-full border border-arena-oscura px-16 py-8"
+                    onClick={() => generarBoletaPdf(pedido)}
+                    className="rounded-full border border-cacao bg-white px-16 py-8 text-[length:var(--text-pequeno)] font-semibold text-cacao hover:bg-arena/60"
                   >
-                    {historialAbierto === pedido.id
-                      ? 'Ocultar historial'
-                      : 'Ver historial'}
+                    Generar boleta (PDF)
                   </button>
                 </div>
               )}
@@ -494,7 +597,7 @@ export function AdminPedidosLocal() {
                 </div>
               )}
 
-              {historialAbierto === pedido.id && (
+              {esAdmin && historialAbierto === pedido.id && (
                 <ul className="mt-12 space-y-6 text-[length:var(--text-pequeno)] text-cacao-suave">
                   {historial.map((h) => (
                     <li key={h.id}>

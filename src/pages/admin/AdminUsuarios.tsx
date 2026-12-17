@@ -4,17 +4,26 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   apiActualizarEstadoUsuario,
+  apiActualizarLocalUsuario,
   apiActualizarRolUsuario,
   apiCrearUsuario,
+  apiListarLocales,
   apiListarUsuarios,
 } from '../../services/api'
-import { ErrorApi, type RolCodigo, type UsuarioAdminApi } from '../../types/admin'
+import {
+  ErrorApi,
+  type LocalApi,
+  type RolCodigo,
+  type UsuarioAdminApi,
+} from '../../types/admin'
 import type { TipoDocumento } from '../../types/pedido'
+import { rolRestringidoPorSede } from '../../utils/sedeAdmin'
 
 const ROLES_OPCIONES: RolCodigo[] = [
   'ADMIN',
   'GESTOR_CONTENIDO',
   'CAMARERO',
+  'COCINA',
   'DELIVERY',
 ]
 
@@ -27,6 +36,7 @@ const formularioVacio = {
   correo: '',
   password: '',
   rolCodigo: 'CAMARERO' as RolCodigo,
+  localId: '' as '' | number,
 }
 
 /**
@@ -34,6 +44,7 @@ const formularioVacio = {
  */
 export function AdminUsuarios() {
   const [usuarios, setUsuarios] = useState<UsuarioAdminApi[]>([])
+  const [locales, setLocales] = useState<LocalApi[]>([])
   const [error, setError] = useState<string | null>(null)
   const [modalAbierto, setModalAbierto] = useState(false)
   const [formulario, setFormulario] = useState(formularioVacio)
@@ -55,6 +66,9 @@ export function AdminUsuarios() {
 
   useEffect(() => {
     void recargar()
+    void apiListarLocales()
+      .then(setLocales)
+      .catch(() => setLocales([]))
   }, [])
 
   /**
@@ -65,7 +79,12 @@ export function AdminUsuarios() {
     setGuardando(true)
     setError(null)
     try {
-      await apiCrearUsuario(formulario)
+      const payload = {
+        ...formulario,
+        localId:
+          formulario.localId === '' ? undefined : Number(formulario.localId),
+      }
+      await apiCrearUsuario(payload)
       setModalAbierto(false)
       setFormulario(formularioVacio)
       await recargar()
@@ -91,6 +110,18 @@ export function AdminUsuarios() {
   /**
    * Activa o desactiva una cuenta de usuario.
    */
+  const cambiarSede = async (id: number, valor: string) => {
+    const localId = valor === '' ? null : Number(valor)
+    try {
+      await apiActualizarLocalUsuario(id, localId)
+      await recargar()
+    } catch (err) {
+      setError(
+        err instanceof ErrorApi ? err.message : 'No se pudo cambiar la sede.',
+      )
+    }
+  }
+
   const cambiarEstado = async (id: number, activo: boolean) => {
     try {
       await apiActualizarEstadoUsuario(id, activo)
@@ -106,7 +137,7 @@ export function AdminUsuarios() {
     <div>
       <div className="mb-24 flex flex-wrap items-center justify-between gap-12">
         <h1 className="text-[length:var(--text-display)] font-bold text-cacao">
-          Usuarios
+          Colaboradores
         </h1>
         <button
           type="button"
@@ -132,6 +163,7 @@ export function AdminUsuarios() {
               <th className="px-14 py-12">Celular</th>
               <th className="px-14 py-12">Correo</th>
               <th className="px-14 py-12">Rol</th>
+              <th className="px-14 py-12">Sede</th>
               <th className="px-14 py-12">Activo</th>
             </tr>
           </thead>
@@ -157,6 +189,25 @@ export function AdminUsuarios() {
                     {ROLES_OPCIONES.map((rol) => (
                       <option key={rol} value={rol}>
                         {rol}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-14 py-12">
+                  <select
+                    value={u.localId ?? ''}
+                    onChange={(e) => void cambiarSede(u.id, e.target.value)}
+                    className="max-w-[180px] rounded-[8px] border px-8 py-6"
+                    aria-label={`Sede de ${u.nombres}`}
+                  >
+                    <option value="">
+                      {rolRestringidoPorSede(u.rol.codigo)
+                        ? 'Sin sede'
+                        : 'Ninguna'}
+                    </option>
+                    {locales.map((local) => (
+                      <option key={local.id} value={local.id}>
+                        {local.nombre}
                       </option>
                     ))}
                   </select>
@@ -249,6 +300,33 @@ export function AdminUsuarios() {
                   {ROLES_OPCIONES.map((rol) => (
                     <option key={rol} value={rol}>
                       {rol}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-6">
+                <span>
+                  Sede
+                  {rolRestringidoPorSede(formulario.rolCodigo)
+                    ? ' (obligatoria)'
+                    : ''}
+                </span>
+                <select
+                  value={formulario.localId}
+                  required={rolRestringidoPorSede(formulario.rolCodigo)}
+                  onChange={(e) =>
+                    setFormulario({
+                      ...formulario,
+                      localId:
+                        e.target.value === '' ? '' : Number(e.target.value),
+                    })
+                  }
+                  className="rounded-[10px] border px-12 py-10"
+                >
+                  <option value="">Ninguna</option>
+                  {locales.map((local) => (
+                    <option key={local.id} value={local.id}>
+                      {local.nombre}
                     </option>
                   ))}
                 </select>

@@ -75,7 +75,11 @@ export function MiPedido() {
         return { plato, cantidad: item.cantidad }
       })
       .filter((l): l is NonNullable<typeof l> => l !== null)
-  }, [pedido.carrito])
+  }, [pedido.carrito, platos])
+
+  /** Hay IDs guardados que no existen en el catálogo actual (p. ej. mock vs API). */
+  const carritoDesincronizado =
+    pedido.carrito.length > 0 && lineas.length === 0
 
   /** Suma de precio × cantidad de todas las líneas del carrito (soles). */
   const subtotal = useMemo(
@@ -332,7 +336,33 @@ export function MiPedido() {
         Mi pedido
       </h1>
 
-      {lineas.length === 0 ? (
+      {carritoDesincronizado ? (
+        <div
+          className="mb-32 rounded-[16px] border border-terracota/40 bg-terracota/10 p-20 text-[length:var(--text-cuerpo)] text-cacao"
+          role="alert"
+        >
+          <p className="mb-12">
+            Hay platos guardados en el carrito que ya no coinciden con la carta
+            actual (por ejemplo, tras conectar o desconectar la API). Vacía el
+            carrito y vuelve a agregarlos desde la carta.
+          </p>
+          <div className="flex flex-wrap gap-12">
+            <button
+              type="button"
+              className="rounded-full bg-cacao px-20 py-10 text-[length:var(--text-pequeno)] font-semibold text-arena hover:bg-cacao-suave"
+              onClick={() => pedido.vaciarCarrito()}
+            >
+              Vaciar carrito
+            </button>
+            <Link
+              to="/carta"
+              className="inline-flex items-center rounded-full border border-cacao px-20 py-10 text-[length:var(--text-pequeno)] font-semibold text-cacao hover:bg-arena-oscura/40"
+            >
+              Ir a la carta
+            </Link>
+          </div>
+        </div>
+      ) : lineas.length === 0 ? (
         <p className="mb-32 text-[length:var(--text-cuerpo)] text-cacao-suave">
           Tu pedido está vacío.{' '}
           <Link to="/carta" className="font-semibold text-terracota hover:underline">

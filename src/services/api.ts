@@ -396,6 +396,17 @@ export function apiActualizarEstadoUsuario(
   })
 }
 
+/** Asigna o quita la sede vinculada a un usuario. */
+export function apiActualizarLocalUsuario(
+  id: number,
+  localId: number | null,
+): Promise<UsuarioAdminApi> {
+  return solicitar<UsuarioAdminApi>(`/usuarios/${id}/local`, {
+    metodo: 'PATCH',
+    cuerpo: { localId },
+  })
+}
+
 /** Consulta la bitácora de auditoría con filtros opcionales. */
 export function apiListarAuditoria(
   filtros: FiltrosAuditoria,

@@ -8,6 +8,7 @@ export type RolCodigo =
   | 'ADMIN'
   | 'GESTOR_CONTENIDO'
   | 'CAMARERO'
+  | 'COCINA'
   | 'DELIVERY'
 
 /** Slugs de páginas de contenido editables. */
@@ -25,6 +26,8 @@ export interface UsuarioAutenticado {
   rolCodigo: RolCodigo
   nombres: string
   apellidos: string
+  /** Sede asignada (camarero, cocina, delivery). Puede faltar en sesiones antiguas. */
+  localId?: number | null
 }
 
 /** Respuesta estándar del endpoint POST /auth/login. */
@@ -167,6 +170,7 @@ export interface EquipoFormularioPayload {
 }
 
 export type EstadoRonda =
+  | 'nuevo'
   | 'en_preparacion'
   | 'listo_para_servir'
   | 'servido'
@@ -257,6 +261,8 @@ export interface UsuarioAdminApi {
   celular: string
   correo: string
   activo: boolean
+  localId: number | null
+  local: { id: number; nombre: string } | null
   rol: { id: number; codigo: RolCodigo; nombre: string }
 }
 
@@ -270,6 +276,7 @@ export interface CrearUsuarioPayload {
   correo: string
   password: string
   rolCodigo: RolCodigo
+  localId?: number
 }
 
 /** Registro de auditoría. */

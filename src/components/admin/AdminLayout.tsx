@@ -19,7 +19,7 @@ const enlacesAdmin: EnlaceAdmin[] = [
   {
     ruta: '/admin/pedidos-local',
     etiqueta: 'Pedidos en local',
-    roles: ['ADMIN', 'CAMARERO'],
+    roles: ['ADMIN', 'CAMARERO', 'COCINA'],
   },
   {
     ruta: '/admin/pedidos-delivery',

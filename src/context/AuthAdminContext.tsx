@@ -126,6 +126,7 @@ export function rutaInicialPorRol(rol: RolCodigo): string {
     case 'GESTOR_CONTENIDO':
       return '/admin/paginas'
     case 'CAMARERO':
+    case 'COCINA':
       return '/admin/pedidos-local'
     case 'DELIVERY':
       return '/admin/pedidos-delivery'

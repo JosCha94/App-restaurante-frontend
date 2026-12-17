@@ -3,17 +3,24 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuthAdmin } from '../../context/AuthAdminContext'
+import { usePedidosTiempoReal } from '../../hooks/usePedidosTiempoReal'
 import {
   apiActualizarEstadoDelivery,
   apiAsignarPedidos,
   apiHistorialPedido,
+  apiListarLocales,
   apiListarPedidosAdmin,
 } from '../../services/api'
 import {
   ErrorApi,
   type HistorialEstadoApi,
+  type LocalApi,
   type PedidoAdminApi,
 } from '../../types/admin'
+import {
+  localIdParaConsultaPedidos,
+  rolRestringidoPorSede,
+} from '../../utils/sedeAdmin'
 import {
   etiquetaEstadoDelivery,
   formatoSoles,
@@ -45,6 +52,7 @@ function filtrarDelivery(
 export function AdminPedidosDelivery() {
   const { usuario, tieneRol } = useAuthAdmin()
   const [pedidos, setPedidos] = useState<PedidoAdminApi[]>([])
+  const [locales, setLocales] = useState<LocalApi[]>([])
   const [busqueda, setBusqueda] = useState('')
   const [filtroAsignacion, setFiltroAsignacion] =
     useState<FiltroAsignacion>('sin_asignar')
@@ -54,18 +62,25 @@ export function AdminPedidosDelivery() {
   const [historialAbierto, setHistorialAbierto] = useState<number | null>(null)
   const [historial, setHistorial] = useState<HistorialEstadoApi[]>([])
 
+  const esAdmin = tieneRol('ADMIN')
   const puedeAsignarse = tieneRol('DELIVERY')
+  const sedeRestringida =
+    usuario != null && rolRestringidoPorSede(usuario.rolCodigo)
+  const sinSedeAsignada = sedeRestringida && usuario?.localId == null
 
   /**
    * Obtiene pedidos delivery desde la API.
    */
-  const recargar = useCallback(async () => {
-    setCargando(true)
+  const recargar = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setCargando(true)
+    }
     setError(null)
     try {
       const lista = await apiListarPedidosAdmin({
         modalidad: 'delivery',
         q: busqueda || undefined,
+        localId: localIdParaConsultaPedidos(usuario, ''),
       })
       setPedidos(lista)
     } catch (err) {
@@ -73,13 +88,39 @@ export function AdminPedidosDelivery() {
         err instanceof ErrorApi ? err.message : 'Error al cargar entregas.',
       )
     } finally {
-      setCargando(false)
+      if (!silencioso) {
+        setCargando(false)
+      }
     }
-  }, [busqueda])
+  }, [busqueda, usuario])
+
+  const recargarEnVivo = useCallback(() => {
+    void recargar(true)
+  }, [recargar])
+
+  usePedidosTiempoReal(recargarEnVivo)
 
   useEffect(() => {
     void recargar()
   }, [recargar])
+
+  useEffect(() => {
+    let activo = true
+    const cargarLocales = async () => {
+      try {
+        const lista = await apiListarLocales()
+        if (activo) {
+          setLocales(lista)
+        }
+      } catch {
+        /* solo para mostrar nombre de sede */
+      }
+    }
+    void cargarLocales()
+    return () => {
+      activo = false
+    }
+  }, [])
 
   const pedidosVisibles = useMemo(
     () => filtrarDelivery(pedidos, filtroAsignacion, usuario?.id),
@@ -161,6 +202,14 @@ export function AdminPedidosDelivery() {
           onChange={(e) => setBusqueda(e.target.value)}
           className="min-w-[200px] flex-1 rounded-[12px] border border-arena-oscura px-14 py-12"
         />
+        {sedeRestringida && (
+          <p className="self-center rounded-[12px] border border-arena-oscura bg-arena/50 px-14 py-12 text-[length:var(--text-pequeno)] text-cacao-suave">
+            {sinSedeAsignada
+              ? 'Sin sede asignada en su cuenta'
+              : (locales.find((l) => l.id === usuario?.localId)?.nombre ??
+                `Sede #${usuario?.localId}`)}
+          </p>
+        )}
         <button
           type="button"
           onClick={() => void recargar()}
@@ -270,15 +319,17 @@ export function AdminPedidosDelivery() {
                     }
                   </button>
                 )}
-              <button
-                type="button"
-                onClick={() => void verHistorial(pedido.id)}
-                className="rounded-full border border-arena-oscura px-16 py-8"
-              >
-                Historial
-              </button>
+              {esAdmin && (
+                <button
+                  type="button"
+                  onClick={() => void verHistorial(pedido.id)}
+                  className="rounded-full border border-arena-oscura px-16 py-8"
+                >
+                  Historial
+                </button>
+              )}
 
-              {historialAbierto === pedido.id && (
+              {esAdmin && historialAbierto === pedido.id && (
                 <ul className="mt-12 space-y-4 text-[length:var(--text-pequeno)] text-cacao-suave">
                   {historial.map((h) => (
                     <li key={h.id}>

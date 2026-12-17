@@ -40,7 +40,9 @@ export function RutasAdmin() {
           <Route
             path="pedidos-local"
             element={
-              <RutaProtegidaAdmin rolesPermitidos={['ADMIN', 'CAMARERO']}>
+              <RutaProtegidaAdmin
+                rolesPermitidos={['ADMIN', 'CAMARERO', 'COCINA']}
+              >
                 <AdminPedidosLocal />
               </RutaProtegidaAdmin>
             }

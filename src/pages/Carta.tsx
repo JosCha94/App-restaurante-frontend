@@ -2,20 +2,30 @@ import { useMemo, useState } from 'react'
 import { PlatoCard } from '../components/PlatoCard'
 import {
   categoriasFiltro,
-  platos,
   type FiltroCategoria,
 } from '../data/platos'
+import {
+  useContenidoPublico,
+  usePlatosPublicos,
+} from '../hooks/useDatosPublicos'
 
-/** Listado de platos con filtro por categoría y tarjetas interactivas. */
+/** Listado de platos con filtro por categoría conectado a GET /platos. */
 export function Carta() {
+  const { contenido } = useContenidoPublico('carta')
+  const { datos: platos } = usePlatosPublicos()
   const [categoriaActiva, setCategoriaActiva] =
     useState<FiltroCategoria>('Todas')
+
+  const introduccion =
+    typeof contenido.introduccion === 'string'
+      ? contenido.introduccion
+      : 'Filtra por categoría y pasa el cursor o el foco sobre cada plato para ver el detalle de carta física. En móvil, usa el botón «Ver detalle de carta».'
 
   /** Platos visibles según el botón de categoría activo. */
   const platosFiltrados = useMemo(() => {
     if (categoriaActiva === 'Todas') return platos
     return platos.filter((p) => p.categoria === categoriaActiva)
-  }, [categoriaActiva])
+  }, [categoriaActiva, platos])
 
   return (
     <div className="mx-auto max-w-[1200px] px-16 py-32 md:px-32 md:py-48">
@@ -23,8 +33,7 @@ export function Carta() {
         Carta
       </h1>
       <p className="mb-24 max-w-[640px] text-[length:var(--text-cuerpo)] text-cacao-suave md:mb-32">
-        Filtra por categoría y pasa el cursor o el foco sobre cada plato para ver el
-        detalle de carta física. En móvil, usa el botón «Ver detalle de carta».
+        {introduccion}
       </p>
 
       <div

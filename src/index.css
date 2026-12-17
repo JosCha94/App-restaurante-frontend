@@ -52,4 +52,28 @@
     outline: 2px solid var(--color-oro);
     outline-offset: 2px;
   }
+
+  /* Mano al pasar sobre controles e enlaces (equivalente a la utilidad cursor-pointer). */
+  button:not(:disabled),
+  [type='button']:not(:disabled),
+  [type='submit']:not(:disabled),
+  [type='reset']:not(:disabled),
+  a[href],
+  label:has(input[type='checkbox']),
+  label:has(input[type='radio']),
+  input[type='checkbox'],
+  input[type='radio'],
+  select,
+  summary,
+  [role='button'],
+  [role='tab'] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [type='submit']:disabled,
+  [type='reset']:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
 }

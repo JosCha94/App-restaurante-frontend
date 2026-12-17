@@ -1,35 +1,26 @@
 /**
- * Componente raíz: envuelve la app con el contexto de pedido, el router y el layout común.
+ * Componente raíz: contextos globales, router y división público / admin.
  */
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { Footer } from './components/Footer'
-import { Navbar } from './components/Navbar'
+import { AuthAdminProvider } from './context/AuthAdminContext'
 import { PedidoProvider } from './context/PedidoContext'
-import { Carta } from './pages/Carta'
-import { Home } from './pages/Home'
-import { Locales } from './pages/Locales'
-import { MiPedido } from './pages/MiPedido'
-import { Nosotros } from './pages/Nosotros'
+import { AdminLogin } from './pages/admin/AdminLogin'
+import { LayoutPublico } from './routes/LayoutPublico'
+import { RutasAdmin } from './routes/RutasAdmin'
 
-/** Define rutas públicas y la estructura Navbar + contenido + Footer. */
+/** Monta proveedores y registra rutas públicas junto al panel /admin. */
 export function App() {
   return (
     <PedidoProvider>
-      <BrowserRouter>
-        <div className="flex min-h-screen flex-col">
-          <Navbar />
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/nosotros" element={<Nosotros />} />
-              <Route path="/locales" element={<Locales />} />
-              <Route path="/carta" element={<Carta />} />
-              <Route path="/mi-pedido" element={<MiPedido />} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
-      </BrowserRouter>
+      <AuthAdminProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin/*" element={<RutasAdmin />} />
+            <Route path="/*" element={<LayoutPublico />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthAdminProvider>
     </PedidoProvider>
   )
 }

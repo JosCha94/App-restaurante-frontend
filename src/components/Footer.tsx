@@ -1,7 +1,29 @@
 import { Link } from 'react-router-dom'
+import { useContenidoPublico } from '../hooks/useDatosPublicos'
 
-/** Pie de página con contacto, horarios, redes y enlaces rápidos a carta y locales. */
+/** Pie de página con datos de GET /contenido/footer y enlaces locales. */
 export function Footer() {
+  const { contenido } = useContenidoPublico('footer')
+
+  const contacto = (contenido.contacto as
+    | { telefono?: string; correo?: string }
+    | undefined) ?? {
+    telefono: '+51 1 446 7820',
+    correo: 'hola@sabordelvalle.pe',
+  }
+
+  const redes = Array.isArray(contenido.redes)
+    ? (contenido.redes as Array<{ red?: string; url?: string }>)
+    : [
+        { red: 'instagram', url: 'https://instagram.com' },
+        { red: 'facebook', url: 'https://facebook.com' },
+      ]
+
+  const textoLegal =
+    typeof contenido.textoLegal === 'string'
+      ? contenido.textoLegal
+      : `© ${new Date().getFullYear()} Sabor del Valle. Todos los derechos reservados.`
+
   return (
     <footer className="mt-auto border-t border-arena-oscura bg-cacao text-arena">
       <div className="mx-auto grid max-w-[1200px] gap-24 px-16 py-32 md:grid-cols-3 md:gap-32 md:px-32 md:py-40">
@@ -31,17 +53,20 @@ export function Footer() {
           <ul className="space-y-8 text-[length:var(--text-cuerpo)]">
             <li>
               <span className="text-arena/70">Central: </span>
-              <a href="tel:+5114467820" className="hover:text-oro-claro">
-                +51 1 446 7820
+              <a
+                href={`tel:${(contacto.telefono ?? '').replace(/\s/g, '')}`}
+                className="hover:text-oro-claro"
+              >
+                {contacto.telefono}
               </a>
             </li>
             <li>
               <span className="text-arena/70">Correo: </span>
               <a
-                href="mailto:hola@sabordelvalle.pe"
+                href={`mailto:${contacto.correo}`}
                 className="hover:text-oro-claro"
               >
-                hola@sabordelvalle.pe
+                {contacto.correo}
               </a>
             </li>
             <li className="pt-4 text-arena/80">
@@ -55,26 +80,18 @@ export function Footer() {
             Redes y enlaces
           </h2>
           <ul className="space-y-8 text-[length:var(--text-cuerpo)]">
-            <li>
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-oro-claro"
-              >
-                Instagram
-              </a>
-            </li>
-            <li>
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-oro-claro"
-              >
-                Facebook
-              </a>
-            </li>
+            {redes.map((red) => (
+              <li key={`${red.red}-${red.url}`}>
+                <a
+                  href={red.url ?? '#'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-oro-claro capitalize"
+                >
+                  {red.red ?? 'Red social'}
+                </a>
+              </li>
+            ))}
             <li>
               <Link to="/carta" className="hover:text-oro-claro">
                 Ver carta
@@ -89,8 +106,7 @@ export function Footer() {
         </div>
       </div>
       <p className="border-t border-cacao-suave py-16 text-center text-[length:var(--text-pequeno)] text-arena/60">
-        © {new Date().getFullYear()} Sabor del Valle. Todos los derechos
-        reservados.
+        {textoLegal}
       </p>
     </footer>
   )

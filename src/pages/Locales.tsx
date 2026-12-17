@@ -1,15 +1,22 @@
-import { locales } from '../data/locales'
+import { useContenidoPublico, useLocalesPublicos } from '../hooks/useDatosPublicos'
 
-/** Muestra cada sede con galería, datos de contacto y badges de salón/delivery. */
+/** Muestra cada sede con datos de GET /locales y textos de contenido. */
 export function Locales() {
+  const { contenido } = useContenidoPublico('locales')
+  const { datos: locales } = useLocalesPublicos()
+
+  const introduccion =
+    typeof contenido.introduccion === 'string'
+      ? contenido.introduccion
+      : 'Elige la sede más cercana. Cada local conserva la misma carta y estándares de calidad, con ambientes pensados para compartir en familia o con amigos.'
+
   return (
     <div className="mx-auto max-w-[1200px] px-16 py-32 md:px-32 md:py-48">
       <h1 className="mb-8 text-[length:var(--text-display)] font-bold text-cacao">
         Nuestros locales
       </h1>
       <p className="mb-32 max-w-[640px] text-[length:var(--text-cuerpo)] text-cacao-suave md:mb-40">
-        Elige la sede más cercana. Cada local conserva la misma carta y estándares
-        de calidad, con ambientes pensados para compartir en familia o con amigos.
+        {introduccion}
       </p>
 
       <ul className="flex flex-col gap-32 md:gap-48">

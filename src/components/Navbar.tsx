@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { usePedido } from '../context/PedidoContext'
+import { useContenidoPublico } from '../hooks/useDatosPublicos'
 
-/** Rutas principales mostradas en la barra de navegación. */
-const enlaces = [
+/** Rutas por defecto si el CMS de header no responde. */
+const enlacesRespaldo = [
   { to: '/', etiqueta: 'Inicio' },
   { to: '/nosotros', etiqueta: 'Nosotros' },
   { to: '/locales', etiqueta: 'Locales' },
@@ -12,11 +13,54 @@ const enlaces = [
 ] as const
 
 /**
- * Cabecera sticky con menú responsive y contador de platos en «Mi pedido».
+ * Cabecera sticky con menú desde GET /contenido/header y contador de carrito.
  */
 export function Navbar() {
   const { totalPlatos } = usePedido()
+  const { contenido } = useContenidoPublico('header')
   const [menuAbierto, setMenuAbierto] = useState(false)
+
+  const botonPedido = (contenido.botonPedido as
+    | { texto?: string; ruta?: string }
+    | undefined) ?? { texto: 'Mi pedido', ruta: '/mi-pedido' }
+
+  const enlaces = useMemo((): Array<{ to: string; etiqueta: string }> => {
+    const cms = contenido.enlaces
+    if (!Array.isArray(cms) || cms.length === 0) {
+      return enlacesRespaldo.map((e) => ({ ...e }))
+    }
+    const parseados = cms
+      .map((item) => {
+        if (!item || typeof item !== 'object') {
+          return null
+        }
+        const registro = item as Record<string, unknown>
+        const ruta = typeof registro.ruta === 'string' ? registro.ruta : null
+        const texto = typeof registro.texto === 'string' ? registro.texto : null
+        if (!ruta || !texto) {
+          return null
+        }
+        return { to: ruta, etiqueta: texto }
+      })
+      .filter((e): e is { to: string; etiqueta: string } => e !== null)
+    const lista: Array<{ to: string; etiqueta: string }> =
+      parseados.length > 0
+        ? parseados
+        : enlacesRespaldo.map((e) => ({ ...e }))
+    const rutaPedido = botonPedido.ruta ?? '/mi-pedido'
+    if (!lista.some((e) => e.to === rutaPedido)) {
+      lista.push({
+        to: rutaPedido,
+        etiqueta: botonPedido.texto ?? 'Mi pedido',
+      })
+    }
+    return lista
+  }, [contenido, botonPedido])
+
+  const logoUrl =
+    typeof contenido.logoUrl === 'string'
+      ? contenido.logoUrl
+      : '/imagenes/logo.avif'
 
   /** Estilos del enlace según si la ruta actual coincide (NavLink de React Router). */
   const claseEnlace = ({ isActive }: { isActive: boolean }) =>
@@ -39,7 +83,7 @@ export function Navbar() {
           onClick={() => setMenuAbierto(false)}
         >
           <img
-            src="/imagenes/logo.avif"
+            src={logoUrl}
             alt="Logo Sabor del Valle"
             className="h-40 w-40 rounded-full object-cover md:h-48 md:w-48"
             width={48}

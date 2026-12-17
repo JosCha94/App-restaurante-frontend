@@ -1,8 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { locales, obtenerLocalPorId } from '../data/locales'
-import { platos } from '../data/platos'
 import { usePedido } from '../context/PedidoContext'
+import {
+  useLocalesPublicos,
+  usePlatosPublicos,
+} from '../hooks/useDatosPublicos'
+import { apiCrearPedido } from '../services/api'
+import { platoIdNumericoDesdeCarrito } from '../services/mapeadores'
+import { ErrorApi } from '../types/admin'
 import type { DatosEntrega, PedidoConfirmado } from '../types/pedido'
 
 /**
@@ -54,8 +59,12 @@ function validarModalidadDelivery(
  */
 export function MiPedido() {
   const pedido = usePedido()
+  const { datos: platos } = usePlatosPublicos()
+  const { datos: locales } = useLocalesPublicos()
   const [error, setError] = useState<string | null>(null)
   const [confirmado, setConfirmado] = useState<PedidoConfirmado | null>(null)
+  const [codigoPedido, setCodigoPedido] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
 
   /** Une ítems del carrito con el catálogo de platos para mostrar nombres y precios. */
   const lineas = useMemo(() => {
@@ -90,7 +99,7 @@ export function MiPedido() {
    * Envío del formulario: valida cliente, luego solo la rama activa (local o delivery),
    * y guarda el pedido en estado local para mostrar el resumen.
    */
-  const manejarConfirmar = (evento: FormEvent) => {
+  const manejarConfirmar = async (evento: FormEvent) => {
     evento.preventDefault()
     setError(null)
 
@@ -149,17 +158,57 @@ export function MiPedido() {
       }
     }
 
-    setConfirmado({
-      lineas,
-      entrega,
-      subtotal,
-    })
+    const itemsApi = lineas
+      .map((linea) => {
+        const idNumerico = platoIdNumericoDesdeCarrito(linea.plato.id)
+        if (!idNumerico) {
+          return null
+        }
+        return { platoId: idNumerico, cantidad: linea.cantidad }
+      })
+      .filter((i): i is { platoId: number; cantidad: number } => i !== null)
+
+    if (itemsApi.length !== lineas.length) {
+      setError(
+        'No se pudo enviar el pedido: el catálogo no proviene de la API. Verifique que el servidor esté activo.',
+      )
+      return
+    }
+
+    setEnviando(true)
+    try {
+      const respuesta = await apiCrearPedido({
+        clienteNombre: entrega.nombreCompleto,
+        clienteNumDoc: entrega.numeroDocumento,
+        modalidad: entrega.modalidad,
+        localId:
+          entrega.modalidad === 'local'
+            ? Number.parseInt(entrega.localId, 10)
+            : undefined,
+        items: itemsApi,
+      })
+      setCodigoPedido(respuesta.codigoPedido)
+      setConfirmado({
+        lineas,
+        entrega,
+        subtotal,
+      })
+    } catch (err) {
+      setError(
+        err instanceof ErrorApi
+          ? err.message
+          : 'No se pudo registrar el pedido. Intente nuevamente.',
+      )
+    } finally {
+      setEnviando(false)
+    }
   }
 
   /** Vacía carrito y formulario tras un pedido confirmado. */
   const iniciarNuevoPedido = () => {
     pedido.reiniciarPedido()
     setConfirmado(null)
+    setCodigoPedido(null)
     setError(null)
   }
 
@@ -167,7 +216,7 @@ export function MiPedido() {
     const { entrega } = confirmado
     const local =
       entrega.modalidad === 'local'
-        ? obtenerLocalPorId(entrega.localId)
+        ? locales.find((l) => l.id === entrega.localId)
         : undefined
 
     return (
@@ -177,9 +226,15 @@ export function MiPedido() {
             Pedido confirmado
           </h1>
           <p className="mb-24 text-[length:var(--text-cuerpo)] text-cacao-suave">
-            Gracias, {entrega.nombreCompleto}. Hemos registrado tu pedido. En un
-            local real, aquí se enviaría a cocina.
+            Gracias, {entrega.nombreCompleto}. Hemos registrado tu pedido en
+            cocina.
           </p>
+
+          {codigoPedido && (
+            <p className="mb-20 rounded-[12px] bg-oro/25 px-16 py-14 text-[length:var(--text-subtitulo)] font-bold text-cacao">
+              Código de pedido: {codigoPedido}
+            </p>
+          )}
 
           <dl className="space-y-12 text-[length:var(--text-cuerpo)]">
             <div>
@@ -534,9 +589,9 @@ export function MiPedido() {
         <button
           type="submit"
           className="w-full rounded-full bg-oro px-24 py-16 text-[length:var(--text-cuerpo)] font-bold text-cacao hover:bg-oro-claro disabled:opacity-50"
-          disabled={lineas.length === 0}
+          disabled={lineas.length === 0 || enviando}
         >
-          Confirmar pedido
+          {enviando ? 'Enviando pedido…' : 'Confirmar pedido'}
         </button>
       </form>
     </div>

@@ -1,36 +1,92 @@
 import { Link } from 'react-router-dom'
 import { MisionVision } from '../components/MisionVision'
-import { platos } from '../data/platos'
+import {
+  useContenidoPublico,
+  usePlatosDestacados,
+} from '../hooks/useDatosPublicos'
+import type { ContenidoBanner, ContenidoMisionVision } from '../types/admin'
 
-/** Platos mostrados en la galería de la portada (selección fija por id). */
-const destacados = platos.filter((p) =>
-  ['fon-1', 'ent-3', 'pos-1', 'beb-1', 'fon-2', 'ent-1'].includes(p.id),
-)
+/**
+ * Lee una propiedad anidada del JSON de contenido con respaldo opcional.
+ */
+function leerCampo(
+  contenido: Record<string, unknown>,
+  ruta: string[],
+  defecto: string,
+): string {
+  let cursor: unknown = contenido
+  for (const clave of ruta) {
+    if (!cursor || typeof cursor !== 'object') {
+      return defecto
+    }
+    cursor = (cursor as Record<string, unknown>)[clave]
+  }
+  return typeof cursor === 'string' ? cursor : defecto
+}
 
-/** Página de inicio: presentación, misión/visión breve y galería de platos. */
+/** Página de inicio alimentada por GET /contenido/home y platos destacados. */
 export function Home() {
+  const { contenido } = useContenidoPublico('home')
+  const { datos: destacados } = usePlatosDestacados()
+
+  const bannerDesdeApi = contenido.banner as ContenidoBanner | undefined
+  // banner.texto es opcional en el CMS; sin valor no duplicamos párrafos en el frontend.
+  const banner = {
+    titulo:
+      bannerDesdeApi?.titulo ??
+      leerCampo(contenido, ['banner', 'titulo'], 'Sabor del Valle'),
+    subtitulo:
+      bannerDesdeApi?.subtitulo ??
+      leerCampo(contenido, ['banner', 'subtitulo'], 'Gastronomía peruana'),
+    texto:
+      bannerDesdeApi?.texto ??
+      leerCampo(contenido, ['banner', 'texto'], ''),
+    imagenUrl:
+      bannerDesdeApi?.imagenUrl ??
+      leerCampo(contenido, ['banner', 'imagenUrl'], '/imagenes/mas.avif'),
+    ctaTexto:
+      bannerDesdeApi?.ctaTexto ??
+      leerCampo(contenido, ['banner', 'ctaTexto'], 'Ver carta'),
+    ctaEnlace:
+      bannerDesdeApi?.ctaEnlace ??
+      leerCampo(contenido, ['banner', 'ctaEnlace'], '/carta'),
+  }
+
+  const mv = (contenido.misionVision as ContenidoMisionVision | undefined) ?? {
+    mision: leerCampo(
+      contenido,
+      ['misionVision', 'mision'],
+      'Brindar experiencias gastronómicas memorables.',
+    ),
+    vision: leerCampo(
+      contenido,
+      ['misionVision', 'vision'],
+      'Ser referencia en Lima por calidad y calidez.',
+    ),
+  }
+
   return (
     <div className="flex flex-col">
       <section className="relative overflow-hidden bg-cacao text-arena">
         <div className="mx-auto grid max-w-[1200px] items-center gap-24 px-16 py-32 md:grid-cols-2 md:gap-48 md:px-32 md:py-56">
           <div>
             <p className="mb-12 text-[length:var(--text-pequeno)] font-semibold uppercase tracking-wider text-oro-claro">
-              Gastronomía peruana
+              {banner.subtitulo}
             </p>
             <h1 className="mb-16 text-[length:var(--text-display)] font-bold leading-tight">
-              Sabor del Valle
+              {banner.titulo}
             </h1>
-            <p className="mb-24 max-w-[540px] text-[length:var(--text-cuerpo)] text-arena/90">
-              Desde 2012 celebramos la cocina criolla y sus fusiones con ingredientes
-              frescos, recetas de familia y un equipo que cocina con el corazón.
-              Visítanos en cualquiera de nuestros locales o arma tu pedido en línea.
-            </p>
+            {banner.texto ? (
+              <p className="mb-24 max-w-[540px] text-[length:var(--text-cuerpo)] text-arena/90">
+                {banner.texto}
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-12">
               <Link
-                to="/carta"
+                to={banner.ctaEnlace}
                 className="rounded-full bg-oro px-24 py-14 text-[length:var(--text-cuerpo)] font-semibold text-cacao hover:bg-oro-claro"
               >
-                Ver carta
+                {banner.ctaTexto}
               </Link>
               <Link
                 to="/locales"
@@ -42,7 +98,7 @@ export function Home() {
           </div>
           <figure className="relative">
             <img
-              src="/imagenes/mas.avif"
+              src={banner.imagenUrl}
               alt="Mesa servida con platos peruanos"
               className="aspect-[4/3] w-full rounded-[24px] object-cover shadow-2xl md:rounded-[32px]"
             />
@@ -72,7 +128,7 @@ export function Home() {
             Leer nuestra historia →
           </Link>
         </div>
-        <MisionVision compacto />
+        <MisionVision compacto mision={mv.mision} vision={mv.vision} />
       </section>
 
       <section className="bg-arena-oscura/40 px-16 py-32 md:px-32 md:py-48">
@@ -85,7 +141,10 @@ export function Home() {
           </p>
           <ul className="grid grid-cols-2 gap-12 sm:gap-16 md:grid-cols-3 md:gap-24">
             {destacados.map((plato) => (
-              <li key={plato.id} className="overflow-hidden rounded-[16px] bg-white shadow-sm md:rounded-[20px]">
+              <li
+                key={plato.id}
+                className="overflow-hidden rounded-[16px] bg-white shadow-sm md:rounded-[20px]"
+              >
                 <img
                   src={plato.imagen}
                   alt={plato.nombre}

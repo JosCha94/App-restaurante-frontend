@@ -28,7 +28,7 @@ export function PlatoCard({ plato }: PlatoCardProps) {
   return (
     <article
       tabIndex={0}
-      className="group relative flex flex-col overflow-hidden rounded-[16px] border border-arena-oscura bg-white shadow-sm transition-shadow hover:shadow-md md:rounded-[20px]"
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-[16px] border border-arena-oscura bg-white shadow-sm transition-shadow hover:shadow-md md:rounded-[20px]"
       onMouseEnter={mostrarDetalle}
       onMouseLeave={ocultarDetalle}
       onFocus={mostrarDetalle}
